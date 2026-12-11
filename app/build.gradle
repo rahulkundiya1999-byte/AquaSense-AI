@@ -14,9 +14,25 @@ android {
         versionName "1.0"
     }
 
+    signingConfigs {
+        release {
+            // Filled from GitHub secrets in the workflow; nothing secret is stored in the repo
+            def ks = file("release.keystore")
+            if (ks.exists() && System.getenv("KEYSTORE_PASSWORD")) {
+                storeFile ks
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             minifyEnabled false
+            // Use the real release key when available, otherwise the debug key so the build never fails
+            signingConfig file("release.keystore").exists() && System.getenv("KEYSTORE_PASSWORD") ?
+                    signingConfigs.release : signingConfigs.debug
         }
     }
 
