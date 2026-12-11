@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AquaSense AI – Virtual ESP32 (Blynk simulator)</title>
+<style>
+body{margin:0;font-family:Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(#0B1B3A,#06101F);color:#fff;min-height:100vh}
+.w{max-width:620px;margin:auto;padding:22px}
+h1{margin:0;font-size:26px}p.s{color:#9DB3D9;margin:4px 0 18px}
+.c{background:#14284D;border:1px solid #22407A;border-radius:16px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:13px;color:#9DB3D9;margin:8px 0 4px}
+input[type=text]{width:100%;box-sizing:border-box;padding:9px;border-radius:8px;border:1px solid #22407A;background:#0B1B3A;color:#fff}
+input[type=range]{width:100%}
+.v{font-size:28px;font-weight:700}.row{display:flex;gap:14px}.row>div{flex:1}
+button{padding:10px 16px;border:0;border-radius:10px;font-weight:700;cursor:pointer;margin:4px 4px 0 0}
+.go{background:#22C55E;color:#04210f}.st{background:#EF4444;color:#fff}.sc{background:#1F3A6B;color:#fff}
+#log{font:12px monospace;color:#9DB3D9;max-height:180px;overflow:auto;white-space:pre-wrap}
+.badge{display:inline-block;padding:3px 10px;border-radius:20px;font-weight:700}
+</style></head><body><div class="w">
+<h1>💧 AquaSense AI – Virtual ESP32</h1>
+<p class="s">No board? This page acts like the ESP32: it sends pH and turbidity to Blynk Cloud every 5 s (V0 NTU, V1 pH, V2 status, V3 time). Keep this tab open, and the Android app and Blynk dashboard will show live data.</p>
+
+<div class="c">
+<label>Blynk server</label><input id="srv" type="text" value="blynk.cloud">
+<label>Device Auth Token</label><input id="tok" type="text" placeholder="paste your device token">
+</div>
+
+<div class="c row">
+<div><label>Turbidity (NTU)</label><div class="v" id="nv">4.0</div><input id="n" type="range" min="0" max="40" step="0.1" value="4"></div>
+<div><label>pH</label><div class="v" id="pv">7.20</div><input id="p" type="range" min="3" max="11" step="0.01" value="7.2"></div>
+</div>
+
+<div class="c">
+<label>Scenario (auto-changes the sliders)</label>
+<button class="sc" onclick="scen='manual'">Manual sliders</button>
+<button class="sc" onclick="scen='treat';t0=Date.now()">Raw water → coagulation → clear</button>
+<button class="sc" onclick="scen='storm';t0=Date.now()">Monsoon runoff (rising)</button>
+<button class="sc" onclick="scen='acid';t0=Date.now()">Coagulant over-dose (pH drop)</button>
+<div style="margin-top:12px">
+<button class="go" onclick="start()">▶ Start sending</button><button class="st" onclick="stop()">■ Stop</button>
+<span id="stat" class="badge" style="background:#1F3A6B">stopped</span></div>
+</div>
+<div class="c"><div id="log"></div></div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let timer=null,scen='manual',t0=Date.now();
+try{$('tok').value=localStorage.getItem('aq_tok')||'';$('srv').value=localStorage.getItem('aq_srv')||'blynk.cloud';}catch(e){}
+$('n').oninput=()=>$('nv').textContent=(+$('n').value).toFixed(1);
+$('p').oninput=()=>$('pv').textContent=(+$('p').value).toFixed(2);
+const status=(n,p)=>Math.max(n<=5?0:n<=10?1:2,(p>=6.5&&p<=8.5)?0:(p>=6&&p<=9)?1:2);
+const noise=a=>(Math.random()-.5)*a;
+function scenario(){const m=(Date.now()-t0)/60000;let n=+$('n').value,p=+$('p').value;
+ if(scen==='treat'){n=m<1?29.3:Math.max(3.6,29.3*Math.exp(-(m-1)*0.9));p=m<1?7.55:7.55-Math.min(1,(m-1)/3)*0.9;}
+ if(scen==='storm'){n=3+m*4;p=7.3-m*0.05;}
+ if(scen==='acid'){n=3.5;p=Math.max(4.5,7.1-m*0.8);}
+ if(scen!=='manual'){n=Math.max(0,n+noise(0.4));p+=noise(0.04);$('n').value=n;$('p').value=p;$('n').oninput();$('p').oninput();}
+ return [+(+$('n').value).toFixed(2),+(+$('p').value).toFixed(2)];}
+function send(){const [n,p]=scenario(),s=status(n,p),tok=$('tok').value.trim(),srv=$('srv').value.trim().replace(/^https?:\/\//,'').replace(/\/$/,'');
+ const d=new Date(),ts=d.toLocaleDateString('en-GB').replace(/\//g,'-')+' '+d.toLocaleTimeString('en-GB');
+ const url=`https://${srv}/external/api/batch/update?token=${encodeURIComponent(tok)}&V0=${n}&V1=${p}&V2=${s}&V3=${encodeURIComponent(ts)}`;
+ fetch(url,{mode:'no-cors'}).then(()=>log(`${ts}  sent  NTU=${n}  pH=${p}  status=${['NORMAL','WARNING','ALERT'][s]}`)).catch(e=>log('ERROR '+e));}
+function log(t){const l=$('log');l.textContent=t+'\n'+l.textContent.slice(0,4000);}
+function start(){if(!$('tok').value.trim()){alert('Paste your Blynk device token first');return;}
+ try{localStorage.setItem('aq_tok',$('tok').value.trim());localStorage.setItem('aq_srv',$('srv').value.trim());}catch(e){}
+ stop();send();timer=setInterval(send,5000);$('stat').textContent='● sending every 5 s';$('stat').style.background='#166534';}
+function stop(){if(timer)clearInterval(timer);timer=null;$('stat').textContent='stopped';$('stat').style.background='#1F3A6B';}
+</script></body></html>

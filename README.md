@@ -37,3 +37,7 @@ Tap ⚙ → enter the Blynk server (e.g. `blynk.cloud` / `blr1.blynk.cloud`) and
 5. Coagulant dose advisor – regression fitted to our Phase-I jar tests
 
 > pH and turbidity alone do not prove that water is safe to drink.
+
+## No ESP32 board? Two ways to test with Blynk Cloud
+1. **Virtual ESP32 page:** open `tools/blynk_simulator.html` in Chrome on your laptop, paste your device token, then press **Start sending**. It sends simulated pH and turbidity to V0–V3 every 5 s, with scenarios such as raw water → coagulation → clear, monsoon runoff and pH drop.
+2. **Wokwi online simulator:** this runs the real firmware on a simulated ESP32 with knobs for the sensors, plus OLED, LEDs and buzzer. Open https://wokwi.com/projects/new/esp32 and paste `wokwi/sketch.ino`, `wokwi/diagram.json` and `wokwi/libraries.txt`. Put your token in the sketch, then press ▶.
