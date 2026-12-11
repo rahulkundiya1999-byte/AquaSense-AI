@@ -80,9 +80,16 @@ jobs:
           path: out/*release*.apk
           retention-days: 30
 
-      - name: Publish GitHub Release (only for v* tags)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Publish GitHub Release (every push to main, and v* tags)
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          name: AquaSense AI ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.0.{0}', github.run_number) }}
+          body: |
+            AquaSense AI – IoT + AI water quality monitor (pH & turbidity).
+            * AquaSense-AI-debug-*.apk   – debug build (for testing)
+            * AquaSense-AI-release-*.apk – release build
+            Install: download the APK on your phone → open → allow "Install unknown apps".
           files: out/*.apk
-          generate_release_notes: true
+          make_latest: true
