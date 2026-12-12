@@ -46,6 +46,8 @@ public class MainActivity extends Activity {
     private long lastNotifyTime = 0;
     private double demoPhase = 0;
     private boolean running = false;
+    private float lastNtu = Float.NaN, lastPh = Float.NaN;
+    private long lastChange = 0;
 
     private final Runnable poll = new Runnable() {
         @Override public void run() {
@@ -126,8 +128,21 @@ public class MainActivity extends Activity {
         history.add(new WaterAI.Reading(System.currentTimeMillis(), ntu, ph));
         if (history.size() > 500) history.remove(0);
 
-        txtConn.setText(demo ? "● DEMO MODE (simulated sensor)" : "● Live from Blynk Cloud");
-        txtConn.setTextColor(Color.parseColor(demo ? "#FACC15" : "#22C55E"));
+        long nowMs = System.currentTimeMillis();
+        if (ntu != lastNtu || ph != lastPh) { lastChange = nowMs; lastNtu = ntu; lastPh = ph; }
+        long quietSec = (nowMs - lastChange) / 1000;
+        if (demo) {
+            txtConn.setText("● DEMO MODE (simulated sensor)");
+            txtConn.setTextColor(Color.parseColor("#FACC15"));
+        } else if (quietSec >= 30) {
+            // Blynk answers, but the device has not sent a new value: ESP32 / simulator is off
+            txtConn.setText("● Blynk connected – no new data for " + (quietSec >= 120 ? (quietSec / 60) + " min" : quietSec + " s")
+                    + ". Turn on the ESP32 / simulator");
+            txtConn.setTextColor(Color.parseColor("#FB923C"));
+        } else {
+            txtConn.setText("● Live from Blynk Cloud");
+            txtConn.setTextColor(Color.parseColor("#22C55E"));
+        }
 
         int sT = WaterAI.turbidityStatus(ntu), sP = WaterAI.phStatus(ph), s = WaterAI.overall(ntu, ph);
         gTurb.setColor(colorFor(sT));
@@ -223,6 +238,7 @@ public class MainActivity extends Activity {
                             .putBoolean("demo", demo.isChecked())
                             .apply();
                     history.clear();
+                    lastNtu = Float.NaN; lastPh = Float.NaN;
                     fetchOnce();
                 })
                 .setNegativeButton("Cancel", null)
